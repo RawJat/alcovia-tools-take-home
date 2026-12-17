@@ -21,7 +21,7 @@ from .registry import student_id_property, tool
     the current start; new time at least 12 hours from now, between 07:00 and 21:00 IST, not during the
     winter break (30 Dec - 3 Jan), and not clashing with another session of the student or mentor; at most 3
     sessions per student per month; paused students cannot reschedule. Errors: forbidden = the caller may not
-    act for this session's student; not_found = no such session; needs_clarification = new_datetime had no
+    act for this session's student, or there is no such session (the two look the same); needs_clarification = new_datetime had no
     timezone. On success returns the updated session.""",
     {
         "session_id": {"type": "string", "minLength": 1, "maxLength": 20,
@@ -70,7 +70,7 @@ def _slug(reason: str) -> str:
     that cannot be rescheduled under the rules. Write 'summary' so the coach understands without reading the
     chat: who asked, what they want, any timings or constraints. 'reason' is a short snake_case label such as
     mentor_change, scheduling, progress_concern, complaint, pause_request, other. The task always goes to the
-    coach assigned to the student; you cannot choose another. Errors: forbidden / not_found for a student the
+    coach assigned to the student; you cannot choose another. Errors: forbidden for a student the
     caller may not act for or that does not exist; invalid_request for an empty or overlong field. On
     success returns the task with its task_id and coach_id.""",
     {
@@ -101,7 +101,7 @@ def escalate_to_coach(store, caller, args):
     """Record feedback or a complaint from the user about the programme, a session, a mentor or a workshop, so
     the team can review it. Use it when the user says they want to give feedback or complain; pass their
     words in 'text' (do not invent or soften them). This only records; it does not fix anything, so if the
-    user also needs something done, call escalate_to_coach too. Errors: forbidden / not_found for a student
+    user also needs something done, call escalate_to_coach too. Errors: forbidden for a student
     the caller may not act for or that does not exist; invalid_request for empty or overlong text. On success
     returns the feedback_id.""",
     {

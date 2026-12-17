@@ -67,7 +67,7 @@ def render_session(s: dict) -> dict:
     started yet (use for "when is the next session?"); status='past' = sessions already held (use for "what
     did we cover last time?" - 'summary' is the family-facing recap, null if none was written); omit status
     for everything, which also includes cancelled sessions. Times are ISO-8601 in IST. Call this to find a
-    session_id before reschedule_session. Errors: forbidden / not_found for a student the caller cannot
+    session_id before reschedule_session. Errors: forbidden for a student the caller cannot
     see or that does not exist.""",
     {
         "student_id": student_id_property(),
@@ -102,7 +102,7 @@ def _parse_day(name, value):
     Optional 'from' and 'to' (YYYY-MM-DD, both inclusive) limit the range; omit both for the whole history.
     Use for "how has she been doing lately?" or "what happened in November?". An empty 'entries' list
     means nothing was logged in that range - say so rather than guessing. Errors: invalid_request for a
-    malformed date or from later than to; forbidden / not_found for a student the caller cannot see.""",
+    malformed date or from later than to; forbidden for a student the caller cannot see or that does not exist.""",
     {
         "student_id": student_id_property(),
         "from": {**DATE_FORMAT, "description": "Optional first day, inclusive, YYYY-MM-DD."},

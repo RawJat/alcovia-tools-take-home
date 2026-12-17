@@ -4,7 +4,7 @@ A caller's identity is (caller_id, role). The set of students they may act for i
 students.json only, never from anything in the request arguments."""
 from dataclasses import dataclass
 
-from .errors import clarify, forbidden, invalid, not_found
+from .errors import clarify, forbidden, invalid
 
 ROLES = ("teen", "parent", "coach")
 
@@ -44,8 +44,8 @@ def require_student(store, caller: Caller, student_id) -> dict:
             raise clarify(f"Which student? This caller acts for: {names}. Ask the user, then pass student_id.")
         raise invalid("'student_id' is required.")
     student_id = student_id.strip().upper()
-    if student_id not in store.students:
-        raise not_found(f"No student with id '{student_id}'.")
+    # An id that does not exist and one that belongs to someone else get the same answer, so a caller
+    # cannot probe which ids exist.
     if student_id not in caller.student_ids:
         raise forbidden(f"You are not allowed to access student '{student_id}'.")
     return store.students[student_id]
@@ -53,9 +53,7 @@ def require_student(store, caller: Caller, student_id) -> dict:
 
 def require_session(store, caller: Caller, session_id) -> dict:
     session = store.sessions.get(session_id)
-    if session is None:
-        raise not_found(f"No session with id '{session_id}'.")
-    if session["student_id"] not in caller.student_ids:
+    if session is None or session["student_id"] not in caller.student_ids:  # same answer for both, see require_student
         raise forbidden(f"You are not allowed to access session '{session_id}'.")
     return session
 

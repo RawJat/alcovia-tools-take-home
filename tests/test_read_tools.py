@@ -63,8 +63,13 @@ def test_teen_cannot_read_a_classmate_or_their_own_parents_siblings(call):
 
 
 # ---- student_id handling --------------------------------------------------
-def test_unknown_student_is_not_found(call):
-    assert code(call("get_roadmap", "C01", "coach", student_id="ST999")) == "not_found"
+def test_unknown_student_looks_the_same_as_someone_elses(call):
+    """No existence oracle: a made-up id and another family's id get the same code and message."""
+    for tool in ("get_roadmap", "list_sessions", "get_progress"):
+        missing = call(tool, "C01", "coach", student_id="ST999")
+        theirs = call(tool, "C01", "coach", student_id="ST003")  # ST003 is on coach C02's roster
+        assert code(missing) == code(theirs) == "forbidden", tool
+        assert missing["error"]["message"].replace("ST999", "X") == theirs["error"]["message"].replace("ST003", "X")
 
 
 def test_student_id_is_normalised(call):
@@ -88,10 +93,10 @@ def test_student_id_wrong_type_is_invalid_request(call, bad):
     assert code(call("get_roadmap", "ST001", "teen", student_id=bad)) == "invalid_request"
 
 
-def test_injection_in_student_id_is_just_not_found(call):
-    assert code(call("get_roadmap", "ST001", "teen", student_id="ST001' OR '1'='1")) == "not_found"
-    assert code(call("get_roadmap", "ST001", "teen", student_id="*")) == "not_found"
-    assert code(call("get_roadmap", "ST001", "teen", student_id="ST002,ST001")) == "not_found"
+def test_injection_in_student_id_is_just_forbidden(call):
+    assert code(call("get_roadmap", "ST001", "teen", student_id="ST001' OR '1'='1")) == "forbidden"
+    assert code(call("get_roadmap", "ST001", "teen", student_id="*")) == "forbidden"
+    assert code(call("get_roadmap", "ST001", "teen", student_id="ST002,ST001")) == "forbidden"
 
 
 # ---- get_roadmap ----------------------------------------------------------

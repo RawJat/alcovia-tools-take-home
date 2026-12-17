@@ -91,8 +91,12 @@ def test_forbidden_beats_every_rule_so_policy_details_do_not_leak(call):
     assert code(r) == "forbidden" and "12" not in r["error"]["message"]
 
 
-def test_unknown_session_is_not_found(call):
-    assert code(move(call, "S999", "2026-12-28T17:30:00+05:30")) == "not_found"
+def test_unknown_session_is_forbidden_like_someone_elses(call):
+    """A missing session and another family's session must look identical, or ids could be probed."""
+    missing = move(call, "S999", "2026-12-28T17:30:00+05:30")
+    theirs = move(call, "S001", "2026-12-28T17:30:00+05:30")  # S001 belongs to ST001, not P014's family
+    assert code(missing) == code(theirs) == "forbidden"
+    assert missing["error"]["message"].replace("S999", "X") == theirs["error"]["message"].replace("S001", "X")
 
 
 # ---- the rules; each refusal must change nothing ------------------------------
