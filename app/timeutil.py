@@ -16,7 +16,10 @@ def parse_aware(value: str) -> datetime:
     dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     if dt.tzinfo is None:
         raise MissingTimezone(value)
-    return dt.astimezone(IST)
+    try:
+        return dt.astimezone(IST)
+    except OverflowError:  # e.g. 9999-12-31T23:59Z: shifting to IST leaves the supported years
+        raise ValueError("datetime is outside the supported range") from None
 
 
 def iso(dt: datetime) -> str:

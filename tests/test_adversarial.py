@@ -165,3 +165,47 @@ def test_real_server_handles_bad_http(server):
         "error"]["code"] == "invalid_request"
     assert httpx.post(base + "/tools/nope", json={}).status_code == 404
     assert isinstance(httpx.get(base + "/tools").json(), list)
+
+
+# ------------------------------------------------------------- inputs the reviewer found that used to crash
+@pytest.mark.parametrize("when", ["9999-12-31T23:59:59Z", "9999-12-31T23:59:59+05:30", "9999-12-31T23:30:00+05:30",
+                                  "0001-01-01T00:00:00+05:30", "0001-01-01T00:00:00Z"])
+def test_extreme_dates_are_refused_as_bad_input_not_a_server_fault(call, store, when):
+    resp = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime=when)
+    assert resp["ok"] is False and resp["error"]["code"] == "invalid_request"
+    assert "our side" not in resp["error"]["message"]  # it is the caller's input, not a bug
+    assert store.reschedules == []
+
+
+LONE_SURROGATE = json.loads('"\ud800"')
+
+
+@pytest.mark.parametrize("tool,caller,role,args", [
+    ("log_feedback", "ST014", "teen", {"student_id": "ST014", "text": LONE_SURROGATE}),
+    ("escalate_to_coach", "ST014", "teen", {"student_id": "ST014", "summary": LONE_SURROGATE, "reason": "other"}),
+    ("search_faqs", "ST014", "teen", {"query": "refund " + LONE_SURROGATE}),
+    ("list_sessions", "ST014", "teen", {"student_id": LONE_SURROGATE}),
+    ("list_sessions", "ST014", "teen", {LONE_SURROGATE: "x"}),
+    ("list_sessions", LONE_SURROGATE, "teen", {}),
+])
+def test_unencodable_text_is_refused_as_bad_input_and_nothing_is_written(call, store, tmp_path, tool, caller, role, args):
+    resp = call(tool, caller, role, **args)
+    assert resp["ok"] is False and resp["error"]["code"] == "invalid_request"
+    assert "our side" not in resp["error"]["message"]
+    assert store.feedback == [] and store.tasks == []
+
+
+def test_http_unencodable_text_gets_an_envelope_not_a_500(client):
+    raw = b'{"caller_id":"ST014","role":"teen","args":{"student_id":"ST014","text":"\ud800"}}'
+    r = client.post("/tools/log_feedback", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["error"]["code"] == "invalid_request"
+    raw = b'{"caller_id":"\ud800","role":"teen","args":{}}'
+    r = client.post("/tools/list_sessions", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["ok"] is False
+
+
+def test_http_oversized_body_is_refused_before_parsing(client):
+    r = client.post("/tools/list_sessions", content=b" " * 2_000_000, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["error"]["code"] == "invalid_request"
+    assert "too large" in r.json()["error"]["message"]
+    assert client.post("/tools/nope", content=b" " * 2_000_000).status_code == 404

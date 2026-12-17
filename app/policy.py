@@ -18,7 +18,10 @@ def check_reschedule(store, session: dict, new_start: datetime):
     """Raise invalid_request (with the reason in plain words) if this move must not happen."""
     student = store.students[session["student_id"]]
     length = timedelta(minutes=session["duration_min"])
-    new_end = new_start + length
+    try:
+        new_end = new_start + length
+    except OverflowError:  # a start at the very end of the supported years
+        raise invalid("new_datetime is outside the supported range.") from None
 
     if student["status"] != "active":
         raise invalid(f"{student['name']}'s programme is {student['status']}; sessions cannot be moved. Ask the coach.")

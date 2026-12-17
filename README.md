@@ -5,7 +5,7 @@ Eight tools behind `POST /tools/<name>`, plus `GET /tools` and `POST /reset`. Py
 ```
 pip install -r requirements.txt
 python -m app            # http://localhost:8000   (PORT=... to change)
-python -m pytest -q      # 344 tests, ~8 s, includes a run against a real server process
+python -m pytest -q      # the full suite, ~8 s, includes a run against a real server process
 ```
 
 ## How it is built

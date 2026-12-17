@@ -36,6 +36,26 @@ INTERNAL_FAULT_MESSAGE = ("Internal server error: this is a fault on our side, n
                           "Do not retry or rephrase it; tell the user it could not be completed right now.")
 
 
+def _has_unencodable_text(value) -> bool:
+    """True if any string in the parsed body (key or value) holds a lone surrogate such as "\ud800".
+    JSON allows it, but it cannot be written as UTF-8, so it would break the audit log and the reply.
+    Iterative on purpose: a deeply nested body must not hit the recursion limit here."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                return True
+        elif isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return False
+
+
 def call_tool(store, name, body) -> dict:
     """Run one tool call and return the {ok, data|error} envelope. Never raises."""
     try:
@@ -43,6 +63,9 @@ def call_tool(store, name, body) -> dict:
             raise not_found(f"Unknown tool '{name}'. See GET /tools.")
         if not isinstance(body, dict):
             raise invalid("Request body must be a JSON object with caller_id, role and args.")
+        if _has_unencodable_text(body):
+            raise invalid("The request contains characters that are not valid text (an unpaired surrogate). "
+                          "Resend it with plain text.")
         args = body.get("args") if body.get("args") is not None else {}
         if not isinstance(args, dict):
             raise invalid("'args' must be an object.")
