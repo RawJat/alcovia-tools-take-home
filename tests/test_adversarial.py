@@ -88,35 +88,52 @@ def test_session_id_enumeration_only_reveals_own_sessions(call, store):
 
 
 def test_sequence_refusal_then_valid_retry_works_and_state_is_consistent(call, store):
-    bad = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2026-12-30T17:00:00+05:30")
-    ok = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2026-12-31T17:00:00+05:30")
-    assert not bad["ok"] and not ok["ok"]        # 31 Dec is also in the break
-    ok = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2027-01-04T17:00:00+05:30")
-    assert ok["ok"]
+    in_break = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2026-12-30T17:00:00+05:30")
+    still_in_break = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2026-12-31T17:00:00+05:30")
+    assert not in_break["ok"] and not still_in_break["ok"]  # 30 and 31 Dec are both in the winter break
+    after_break = call("reschedule_session", "P014", "parent", session_id="S005", new_datetime="2027-01-04T17:00:00+05:30")
+    assert after_break["ok"]
     listed = call("list_sessions", "ST014", "teen", student_id="ST014", status="upcoming")["data"]["sessions"]
     assert [s["start"] for s in listed] == ["2026-12-26T18:00:00+05:30", "2027-01-04T17:00:00+05:30"]
 
 
 # ------------------------------------------------------------- end to end
-@pytest.fixture(scope="module")
-def server(tmp_path_factory):
+def _start_server(env):
+    """Start `python -m app` on a free port. Returns (process, base_url), or None if it failed to come up."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    env = {**os.environ, "PORT": str(port), "ALCOVIA_ACTIONS_LOG": str(tmp_path_factory.mktemp("log") / "actions_log.jsonl")}
-    proc = subprocess.Popen([sys.executable, "-m", "app"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # The port is free now but another process could grab it before we bind: the caller retries.
+    proc = subprocess.Popen([sys.executable, "-m", "app"], env={**env, "PORT": str(port)},
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     for _ in range(100):
+        if proc.poll() is not None:  # died at startup (e.g. port taken): do not wait out the timeout
+            return None
         try:
             httpx.get(base + "/tools", timeout=1)
-            break
+            return proc, base
         except httpx.HTTPError:
             time.sleep(0.1)
-    else:
-        proc.kill()
-        pytest.fail("server did not start with `python -m app`")
-    yield base, env["ALCOVIA_ACTIONS_LOG"]
     proc.kill()
+    proc.wait()
+    return None
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    log = str(tmp_path_factory.mktemp("log") / "actions_log.jsonl")
+    started = None
+    for _ in range(3):
+        started = _start_server({**os.environ, "ALCOVIA_ACTIONS_LOG": log})
+        if started:
+            break
+    if not started:
+        pytest.fail("server did not start with `python -m app` after 3 tries")
+    proc, base = started
+    yield base, log
+    proc.kill()
+    proc.wait()
 
 
 def test_real_server_reproduces_every_sample_call_in_order(server):
