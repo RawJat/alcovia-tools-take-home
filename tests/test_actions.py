@@ -204,7 +204,8 @@ def test_datetime_without_timezone_needs_clarification(call, store, when):
 
 
 @pytest.mark.parametrize("when", ["tomorrow 5pm", "28/12/2026 17:30", "next thursday", "2026-13-01T10:00:00+05:30",
-                                  "2026-12-28T25:00:00+05:30", "17:30", "", "   ", "💥"])
+                                  "2026-12-28T25:00:00+05:30", "17:30", "", "   ", "💥",
+                                  "timezone", "no timezone offset"])
 def test_unparseable_datetime_is_invalid_request(call, store, when):
     before = snapshot(store)
     assert code(move(call, "S005", when)) == "invalid_request"

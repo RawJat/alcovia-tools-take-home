@@ -4,11 +4,18 @@ from datetime import date, datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
+class MissingTimezone(ValueError):
+    """A well-formed datetime that carries no UTC offset, so it could mean different instants."""
+
+
 def parse_aware(value: str) -> datetime:
-    """Parse an ISO-8601 datetime that carries an offset (or 'Z'). Raises ValueError otherwise."""
+    """Parse an ISO-8601 datetime that carries an offset (or 'Z').
+
+    Raises MissingTimezone if it is valid but has no offset, plain ValueError if it is not a datetime.
+    """
     dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     if dt.tzinfo is None:
-        raise ValueError("datetime has no timezone offset")
+        raise MissingTimezone(value)
     return dt.astimezone(IST)
 
 

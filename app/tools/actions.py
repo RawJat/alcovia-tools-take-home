@@ -5,7 +5,7 @@ import re
 from .. import policy
 from ..access import require_session, require_student
 from ..errors import clarify, invalid
-from ..timeutil import iso, parse_aware
+from ..timeutil import MissingTimezone, iso, parse_aware
 from .records import render_session
 from .registry import student_id_property, tool
 
@@ -38,10 +38,10 @@ def reschedule_session(store, caller, args):
     session = require_session(store, caller, args["session_id"].upper())
     try:
         new_start = parse_aware(args["new_datetime"])
-    except ValueError as e:
-        if "timezone" in str(e):
-            raise clarify("new_datetime has no timezone offset. Ask the user for the time zone "
-                          "(India is +05:30) and send e.g. 2026-12-28T17:30:00+05:30.") from None
+    except MissingTimezone:
+        raise clarify("new_datetime has no timezone offset. Ask the user for the time zone "
+                      "(India is +05:30) and send e.g. 2026-12-28T17:30:00+05:30.") from None
+    except ValueError:
         raise invalid("new_datetime is not a valid ISO-8601 datetime, e.g. 2026-12-28T17:30:00+05:30.") from None
     policy.check_reschedule(store, session, new_start)
 
