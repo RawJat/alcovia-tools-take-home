@@ -150,6 +150,15 @@ def test_http_garbage_bodies_are_invalid_request(client, raw):
     assert r.json()["error"]["code"] == "invalid_request"
 
 
+@pytest.mark.parametrize("raw", [b"[" * 200000, b'{"a":' * 100000, b'\xff\xfe{"a":1}', b"9" * 100000,
+                                 b'{"caller_id":"P001","role":"parent","args":{"name":' + b"[" * 900 + b"]" * 900 + b"}}"],
+                         ids=["deep-array", "deep-object", "bad-utf8", "huge-number", "deep-inside-args"])
+def test_http_hostile_bodies_get_an_envelope_never_a_500(client, raw):
+    r = client.post("/tools/list_students", content=raw, headers={"content-type": "application/json"})
+    assert r.status_code == 200
+    assert r.json()["ok"] is False and r.json()["error"]["code"] == "invalid_request"
+
+
 def test_http_args_must_be_an_object(client):
     r = client.post("/tools/list_students", json={"caller_id": "P001", "role": "parent", "args": [1]})
     assert r.json()["error"]["code"] == "invalid_request"

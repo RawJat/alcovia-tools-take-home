@@ -25,7 +25,7 @@ def reset():
 async def run_tool(name: str, request: Request):
     try:
         body = json.loads(await request.body() or b"null")
-    except ValueError:
+    except (ValueError, RecursionError):  # bad JSON/UTF-8/number, or nesting deeper than Python can parse
         body = None  # call_tool turns a non-object body into invalid_request
     result = call_tool(store, name, body)
     status = 404 if name not in TOOLS else 200

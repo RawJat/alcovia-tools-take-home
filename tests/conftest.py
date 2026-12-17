@@ -27,4 +27,4 @@ def client(store, monkeypatch):
     from app import main
 
     monkeypatch.setattr(main, "store", store)
-    return TestClient(main.app)
+    return TestClient(main.app, raise_server_exceptions=False)  # see what a real caller sees: a 500, not a traceback
