@@ -1,5 +1,7 @@
 """Tool registry and the single dispatch path every call goes through:
 identity -> argument validation -> handler (under one lock) -> envelope."""
+import logging
+
 from ..access import resolve_caller
 from ..errors import ToolError, invalid, not_found
 from ..schema import validate
@@ -47,6 +49,9 @@ def call_tool(store, name, body) -> dict:
         return {"ok": True, "data": data}
     except ToolError as e:
         return {"ok": False, "error": {"code": e.code, "message": e.message}}
+    except Exception:  # a bug must never surface as a stack trace, a 500, or a half-built answer
+        logging.getLogger(__name__).exception("tool %s crashed", name)
+        return {"ok": False, "error": {"code": "invalid_request", "message": "The request could not be processed."}}
 
 
 def student_id_property(extra=""):
