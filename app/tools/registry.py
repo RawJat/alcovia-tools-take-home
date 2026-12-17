@@ -32,6 +32,10 @@ def describe_tools() -> list:
              "input_schema": t["input_schema"], "parameters": t["input_schema"]} for t in TOOLS.values()]
 
 
+INTERNAL_FAULT_MESSAGE = ("Internal server error: this is a fault on our side, not a problem with your request. "
+                          "Do not retry or rephrase it; tell the user it could not be completed right now.")
+
+
 def call_tool(store, name, body) -> dict:
     """Run one tool call and return the {ok, data|error} envelope. Never raises."""
     try:
@@ -51,7 +55,8 @@ def call_tool(store, name, body) -> dict:
         return {"ok": False, "error": {"code": e.code, "message": e.message}}
     except Exception:  # a bug must never surface as a stack trace, a 500, or a half-built answer
         logging.getLogger(__name__).exception("tool %s crashed", name)
-        return {"ok": False, "error": {"code": "invalid_request", "message": "The request could not be processed."}}
+        # Only four error codes exist, so a server fault shares invalid_request; the message says it is not the caller's doing.
+        return {"ok": False, "error": {"code": "invalid_request", "message": INTERNAL_FAULT_MESSAGE}}
 
 
 def student_id_property(extra=""):

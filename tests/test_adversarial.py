@@ -61,6 +61,8 @@ def test_a_crashing_handler_becomes_an_error_envelope_not_a_500(store, monkeypat
     monkeypatch.setitem(TOOLS["list_students"], "handler", boom)
     resp = call_tool(store, "list_students", {"caller_id": "P001", "role": "parent", "args": {}})
     assert resp["ok"] is False and "secret" not in json.dumps(resp) and "passwd" not in json.dumps(resp)
+    message = resp["error"]["message"]
+    assert "our side" in message and "Do not retry" in message  # an agent must not blame or re-ask the user
 
 
 def test_full_enumeration_attack_yields_only_own_students_data(call):
