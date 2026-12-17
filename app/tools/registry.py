@@ -25,7 +25,9 @@ def tool(name, description, properties, required=()):
 
 
 def describe_tools() -> list:
-    return [{k: t[k] for k in ("name", "description", "input_schema")} for t in TOOLS.values()]
+    # The brief does not name the schema field; serve it under both common names.
+    return [{"name": t["name"], "description": t["description"],
+             "input_schema": t["input_schema"], "parameters": t["input_schema"]} for t in TOOLS.values()]
 
 
 def call_tool(store, name, body) -> dict:
@@ -52,5 +54,7 @@ def student_id_property(extra=""):
         "type": "string",
         "minLength": 1,
         "maxLength": 20,
-        "description": ("Student id such as 'ST001'. Get it from list_students. " + extra).strip(),
+        "description": ("Student id such as 'ST001'. Get it from list_students. If it is missing and the caller "
+                        "acts for several students you get needs_clarification: ask the user which one. "
+                        + extra).strip(),
     }

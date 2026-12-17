@@ -15,8 +15,8 @@ from .registry import student_id_property, tool
     """Move one upcoming mentor session to a new time. This changes a real family's week, so only call it
     after the user has clearly asked for a specific new date and time, and confirm the new time with them
     first. Get session_id from list_sessions. 'new_datetime' must be ISO-8601 with a timezone offset, e.g.
-    '2026-12-28T17:30:00+05:30'; if the user gave no timezone assume India (+05:30) only if they are clearly
-    in India, otherwise ask. Rules (enforced; a refusal returns invalid_request with the reason, relay it,
+    '2026-12-28T17:30:00+05:30'; Alcovia runs on India time (+05:30), so use that unless the user says
+    otherwise. Rules (enforced; a refusal returns invalid_request with the reason, relay it,
     do not retry with a trick): the session must be upcoming and scheduled; at least 12 hours' notice before
     the current start; new time at least 12 hours from now, between 07:00 and 21:00 IST, not during the
     winter break (30 Dec - 3 Jan), and not clashing with another session of the student or mentor; at most 3

@@ -60,7 +60,7 @@ def search(faqs: list, query: str) -> list:
     work" questions; use the other tools for a specific student's own data. Pass the user's question in
     plain words. Only current answers are returned and the caller only gets FAQs they are allowed to see.
     An empty 'results' list means the FAQs do not cover the question: tell the user you don't have that
-    information (and offer escalate_to_coach) instead of improvising an answer.""",
+    information (and offer escalate_to_coach) instead of improvising an answer. Errors: invalid_request if the query is empty or has no searchable words.""",
     {"query": {"type": "string", "minLength": 1, "maxLength": 300,
                "description": "The question in plain words, e.g. 'how long is a mentor session'."}},
     required=["query"],
