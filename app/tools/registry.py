@@ -45,3 +45,12 @@ def call_tool(store, name, body) -> dict:
         return {"ok": True, "data": data}
     except ToolError as e:
         return {"ok": False, "error": {"code": e.code, "message": e.message}}
+
+
+def student_id_property(extra=""):
+    return {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20,
+        "description": ("Student id such as 'ST001'. Get it from list_students. " + extra).strip(),
+    }
