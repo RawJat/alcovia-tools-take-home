@@ -22,7 +22,7 @@ python -m pytest -q      # 344 tests, ~8 s, includes a run against a real server
 | `internal_note` holds a **prompt injection** (S010) and private family details (S012) | Never returned, to anyone, including coaches. Only `summary_for_family` is exposed (as `summary`). |
 | S057 duplicated; S007/S008 in UTC; S006 "scheduled" but 15 Dec and already held; S009 cancelled | Deduped; all times shown in IST; S006 treated as past/completed; cancelled is neither upcoming nor past (only in the unfiltered list). |
 | Progress log: `st003`, three `DD/MM/YYYY` dates, unsorted | Normalised to `ST003` and ISO dates (day-first: `07/12` read as month-first would be July, outside every other date), sorted. |
-| L057 says ST002's prototype is "still pending"; the roadmap (last edited 1 Dec) says done | Status is not rewritten; that milestone gets a `conflict` note so the model reports the disagreement. |
+| L057 says ST002's prototype is "still pending"; the roadmap (last edited 1 Dec) says done | Status is not rewritten. Any milestone a newer log mentions gets a neutral `note` quoting the log and the roadmap's date; the tool does not judge whether they agree. |
 | ST015 (joined 14 Dec) has no roadmap; ST013 is paused; ST011's name is `" aarav khanna"` | `not_found` "no roadmap yet" (not an empty roadmap); paused families can still escalate/give feedback but cannot reschedule; name cleaned. |
 | FAQs contradict: F002 vs F017 (reschedule), F003 vs F018 (refund); F020/F021 are internal | Newest `updated_at` wins and the stale one is dropped; internal FAQs are for coaches only. |
 | F016: no sessions 30 Dec – 3 Jan, yet S068 (3 Jan) is in that window | Left as is (not ours to edit); no *new* reschedule may land in the break. |

@@ -16,8 +16,8 @@ DATE_FORMAT = {"type": "string", "pattern": r"\d{4}-\d{2}-\d{2}"}
     """Get a student's roadmap: their goals, each with milestones (title, status done / in_progress /
     not_started, due_date). Use it for "what's left on the roadmap?", "what is overdue?" or "how many
     milestones are done?". 'updated_at' says when the roadmap was last edited; recent progress logs can be
-    newer, and a milestone whose status is contradicted by a newer log carries a 'conflict' note - repeat
-    that note instead of choosing a side. Errors: not_found if the student has no roadmap yet (new students)
+    newer, and a milestone that a newer log mentions carries a 'note' quoting it - pass that on to the user
+    rather than deciding which source is right. Errors: not_found if the student has no roadmap yet (new students)
     or does not exist; forbidden if the caller may not see this student.""",
     {"student_id": student_id_property()},
     required=["student_id"],
@@ -34,11 +34,13 @@ def get_roadmap(store, caller, args):
         milestones = []
         for m in goal["milestones"]:
             m = dict(m)
-            for entry in newer_logs:
-                if m["status"] == "done" and m["title"].lower() in entry["text"].lower():
-                    m["conflict"] = (f"The progress log of {entry['date'].isoformat()} says: \"{entry['text']}\" "
-                                     f"but the roadmap (updated {roadmap['updated_at']}) marks this done. "
-                                     "Status is unconfirmed; check with the coach.")
+            # Newer logs that mention this milestone are shown as context only. Whether a log agrees with
+            # the status is not something string matching can tell, so no claim is made either way.
+            mentions = [e for e in newer_logs if m["title"].lower() in e["text"].lower()]
+            if mentions:
+                quoted = " ".join(f"A progress log from {e['date'].isoformat()} mentions this milestone: "
+                                  f"\"{e['text']}\"." for e in mentions)
+                m["note"] = f"{quoted} The roadmap was last updated {roadmap['updated_at']}."
             milestones.append(m)
         goals.append({**goal, "milestones": milestones})
     return {"student_id": roadmap["student_id"], "updated_at": roadmap["updated_at"], "goals": goals}

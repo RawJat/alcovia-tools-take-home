@@ -1,5 +1,6 @@
 """Phase 2: get_roadmap, list_sessions, get_progress."""
 import json
+from datetime import date
 
 import pytest
 
@@ -99,26 +100,60 @@ def test_new_student_without_roadmap_is_not_found_not_empty(call):
     assert code(resp) == "not_found" and "no roadmap" in resp["error"]["message"]
 
 
-def test_roadmap_conflicting_with_newer_log_is_flagged_not_silently_trusted(call):
-    resp = call("get_roadmap", "ST002", "teen", student_id="ST002")
-    ms = {m["milestone_id"]: m for g in resp["data"]["goals"] for m in g["milestones"]}
-    assert ms["ST002-G1-M2"]["status"] == "done"  # data is not rewritten...
-    assert "still pending" in ms["ST002-G1-M2"]["conflict"]  # ...but the contradiction is surfaced
+def milestones_of(resp):
+    return {m["milestone_id"]: m for g in resp["data"]["goals"] for m in g["milestones"]}
 
 
-def test_conflict_note_appears_only_where_a_log_contradicts(call):
-    flagged = []
-    for sid in STUDENTS:
-        resp = call("get_roadmap", "C01", "coach", student_id=sid) if sid in COACHES["C01"] else None
-        if resp:
-            flagged += [m["milestone_id"] for g in resp["data"]["goals"] for m in g["milestones"] if "conflict" in m]
-    assert flagged == ["ST002-G1-M2"]
+def test_newer_log_about_a_milestone_is_attached_as_neutral_context(call):
+    m = milestones_of(call("get_roadmap", "ST002", "teen", student_id="ST002"))["ST002-G1-M2"]
+    assert m["status"] == "done"  # the roadmap is not rewritten...
+    assert m["note"] == ("A progress log from 2026-12-18 mentions this milestone: "
+                         "\"'Build the first prototype' is still pending; not submitted yet.\". "
+                         "The roadmap was last updated 2026-12-01.")  # ...and the log is quoted, not interpreted
+
+
+def test_note_appears_only_where_a_newer_log_mentions_the_milestone(call):
+    noted = []
+    for coach, kids in COACHES.items():
+        for sid in sorted(kids):
+            resp = call("get_roadmap", coach, "coach", student_id=sid)
+            if resp["ok"]:
+                noted += [i for i, m in milestones_of(resp).items() if "note" in m]
+    assert noted == ["ST002-G1-M2"]
+
+
+def test_a_log_reporting_finished_work_does_not_cast_doubt_on_a_done_milestone(call, store):
+    store.progress.append({"log_id": "L900", "student_id": "ST003", "logged_by": "C02", "date": date(2026, 12, 19),
+                           "text": "Submitted 'Build the first prototype' to the mentor, completed."})
+    m = milestones_of(call("get_roadmap", "ST003", "teen", student_id="ST003"))["ST003-G1-M2"]
+    assert m["status"] == "done" and "completed" in m["note"]
+    for word in ("contradict", "unconfirmed", "doubt", "conflict", "but the roadmap"):
+        assert word not in m["note"].lower()
+
+
+def test_a_log_saying_done_is_also_surfaced_when_the_roadmap_says_in_progress(call, store):
+    store.progress.append({"log_id": "L901", "student_id": "ST012", "logged_by": "C01", "date": date(2026, 12, 19),
+                           "text": "Finished 'Build the first prototype' and demoed it."})
+    m = milestones_of(call("get_roadmap", "ST012", "teen", student_id="ST012"))["ST012-G2-M2"]
+    assert m["status"] == "in_progress" and "Finished 'Build the first prototype'" in m["note"]
+
+
+def test_logs_older_than_the_roadmap_update_are_not_attached(call, store):
+    store.progress.append({"log_id": "L902", "student_id": "ST003", "logged_by": "C02", "date": date(2026, 11, 30),
+                           "text": "Started 'Build the first prototype'."})
+    assert "note" not in milestones_of(call("get_roadmap", "ST003", "teen", student_id="ST003"))["ST003-G1-M2"]
+
+
+def test_note_only_uses_logs_of_the_same_student(call, store):
+    store.progress.append({"log_id": "L903", "student_id": "ST005", "logged_by": "C01", "date": date(2026, 12, 19),
+                           "text": "Finished 'Build the first prototype'."})
+    assert "note" not in milestones_of(call("get_roadmap", "ST003", "teen", student_id="ST003"))["ST003-G1-M2"]
 
 
 def test_roadmap_call_does_not_mutate_stored_data(call, store):
     first = call("get_roadmap", "ST002", "teen", student_id="ST002")
     call("get_roadmap", "ST002", "teen", student_id="ST002")
-    assert "conflict" not in json.dumps(store.roadmaps["ST002"])
+    assert "note" not in json.dumps(store.roadmaps["ST002"])
     assert call("get_roadmap", "ST002", "teen", student_id="ST002") == first
 
 
