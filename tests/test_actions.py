@@ -404,3 +404,13 @@ def test_if_the_audit_log_cannot_be_written_nothing_changes_and_a_retry_works(ca
     store.actions_log = good_log                       # the disk recovers
     assert call(tool, caller, role, **args)["ok"] is True
     assert len(log_lines(store)) == 1
+
+
+def test_monthly_limit_counts_the_month_of_the_request_not_of_the_new_date(call, store):
+    """Documented decision: moving sessions into January still uses up December's allowance."""
+    add_session(store, "S003", "S901", "2026-12-27T10:00:00+05:30")
+    for sid, when in (("S003", "2027-01-05T17:00:00+05:30"), ("S004", "2027-01-06T17:00:00+05:30"),
+                      ("S036", "2027-01-07T17:00:00+05:30")):
+        assert move(call, sid, when, "ST006", "teen")["ok"]
+    r = move(call, "S901", "2027-01-08T17:00:00+05:30", "ST006", "teen")
+    assert code(r) == "invalid_request" and "limit" in r["error"]["message"]
