@@ -41,6 +41,13 @@ class Store:
     def next_id(self, prefix: str, items: list) -> str:
         return f"{prefix}-{len(items) + 1:04d}"
 
+    def commit(self, action: str, caller, args: dict, result: dict, apply):
+        """The one way an action takes effect. The audit line is written first and the in-memory change
+        (`apply`, plain assignments that cannot fail) only after it succeeded. If the log cannot be
+        written nothing has changed, so the error the caller sees is true and a retry is safe."""
+        self.log_action(action, caller.caller_id, caller.role, args, result)
+        apply()
+
     def log_action(self, action: str, caller_id: str, role: str, args: dict, result: dict):
         record = {
             "at": self.now.isoformat(),

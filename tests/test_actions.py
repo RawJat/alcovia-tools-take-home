@@ -384,3 +384,23 @@ def test_ids_restart_after_reset(call, store):
     esc(call, "P001", "parent", student_id="ST001", reason="other", summary="First one.")
     store.reset()
     assert esc(call, "P001", "parent", student_id="ST001", reason="other", summary="First again.")["data"]["task"]["task_id"] == "T-0001"
+
+
+# ===================================================== audit log failure (code review #1)
+ACTION_CALLS = [
+    ("reschedule_session", "P014", "parent", {"session_id": "S005", "new_datetime": "2026-12-28T17:30:00+05:30"}),
+    ("escalate_to_coach", "P001", "parent", {"student_id": "ST001", "reason": "other", "summary": "Please call us."}),
+    ("log_feedback", "ST010", "teen", {"student_id": "ST010", "text": "Too fast."}),
+]
+
+
+@pytest.mark.parametrize("tool,caller,role,args", ACTION_CALLS, ids=[c[0] for c in ACTION_CALLS])
+def test_if_the_audit_log_cannot_be_written_nothing_changes_and_a_retry_works(call, store, tmp_path, tool, caller, role, args):
+    good_log = store.actions_log
+    before = snapshot(store)
+    store.actions_log = tmp_path                       # a directory: opening it for append raises
+    assert call(tool, caller, role, **args)["ok"] is False
+    assert snapshot(store) == before                   # no half-applied action, no allowance consumed
+    store.actions_log = good_log                       # the disk recovers
+    assert call(tool, caller, role, **args)["ok"] is True
+    assert len(log_lines(store)) == 1

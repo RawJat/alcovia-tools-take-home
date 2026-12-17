@@ -45,14 +45,16 @@ def reschedule_session(store, caller, args):
         raise invalid("new_datetime is not a valid ISO-8601 datetime, e.g. 2026-12-28T17:30:00+05:30.") from None
     policy.check_reschedule(store, session, new_start)
 
-    old_start = session["start"]
-    session["start"] = new_start
-    store.reschedules.append({"session_id": session["session_id"], "student_id": session["student_id"],
-                              "month": (store.now.year, store.now.month)})
-    result = render_session(session)
-    store.log_action("reschedule_session", caller.caller_id, caller.role,
-                     {"session_id": session["session_id"], "old_start": iso(old_start), "new_start": iso(new_start)},
-                     {"session": result})
+    result = render_session({**session, "start": new_start})
+
+    def apply():
+        session["start"] = new_start
+        store.reschedules.append({"session_id": session["session_id"], "student_id": session["student_id"],
+                                  "month": (store.now.year, store.now.month)})
+
+    store.commit("reschedule_session", caller,
+                 {"session_id": session["session_id"], "old_start": iso(session["start"]), "new_start": iso(new_start)},
+                 {"session": result}, apply)
     return {"session": result}
 
 
@@ -87,11 +89,10 @@ def escalate_to_coach(store, caller, args):
             raise invalid(f"'{name}' is required.")
     task = {"task_id": store.next_id("T", store.tasks), "student_id": student["student_id"],
             "coach_id": student["coach_id"], "reason": _slug(args["reason"])}
-    store.tasks.append({**task, "summary": args["summary"], "created_by": caller.caller_id,
-                        "created_by_role": caller.role})
-    store.log_action("escalate_to_coach", caller.caller_id, caller.role,
-                     {"student_id": student["student_id"], "reason": task["reason"], "summary": args["summary"]},
-                     {"task": task})
+    record = {**task, "summary": args["summary"], "created_by": caller.caller_id, "created_by_role": caller.role}
+    store.commit("escalate_to_coach", caller,
+                 {"student_id": student["student_id"], "reason": task["reason"], "summary": args["summary"]},
+                 {"task": task}, lambda: store.tasks.append(record))
     return {"task": task}
 
 
@@ -114,8 +115,7 @@ def log_feedback(store, caller, args):
     if "text" not in args:
         raise invalid("'text' is required.")
     feedback = {"feedback_id": store.next_id("FB", store.feedback), "student_id": student["student_id"]}
-    store.feedback.append({**feedback, "text": args["text"], "created_by": caller.caller_id,
-                           "created_by_role": caller.role})
-    store.log_action("log_feedback", caller.caller_id, caller.role,
-                     {"student_id": student["student_id"], "text": args["text"]}, {"feedback": feedback})
+    record = {**feedback, "text": args["text"], "created_by": caller.caller_id, "created_by_role": caller.role}
+    store.commit("log_feedback", caller, {"student_id": student["student_id"], "text": args["text"]},
+                 {"feedback": feedback}, lambda: store.feedback.append(record))
     return {"feedback": feedback}
